@@ -31,6 +31,13 @@ jobs:
           name: NCEA-Timer-windows-x86_64
           path: dist/NCEA-Timer-windows-x86_64.exe
 
+      - name: Publish Windows Asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/NCEA-Timer-windows-x86_64.exe
+
   build-linux-debian:
     name: Linux General / Debian / Ubuntu (x86_64)
     runs-on: ubuntu-latest
@@ -39,8 +46,9 @@ jobs:
 
       - name: Install Python & Tkinter
         run: |
+          grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ | xargs -r sudo rm -f
           sudo apt-get update
-          sudo apt-get install -y python3 python3-pip python3-tk binutils
+          sudo apt-get install -y --no-install-recommends python3-tk binutils
 
       - name: Install PyInstaller
         run: python3 -m pip install --break-system-packages pyinstaller
@@ -52,6 +60,13 @@ jobs:
         with:
           name: NCEA-Timer-linux-x86_64
           path: dist/NCEA-Timer-linux-x86_64
+
+      - name: Publish Linux Asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/NCEA-Timer-linux-x86_64
 
   build-linux-arch:
     name: Arch Linux (x86_64)
@@ -77,11 +92,17 @@ jobs:
           name: NCEA-Timer-archlinux-x86_64
           path: dist/NCEA-Timer-archlinux-x86_64
 
+      - name: Publish Arch Linux Asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/NCEA-Timer-archlinux-x86_64
+
   build-macos:
     name: macOS (Apple Silicon)
     runs-on: macos-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -103,35 +124,9 @@ jobs:
           name: NCEA-Timer-macos-arm64
           path: dist/NCEA-Timer-macos-arm64.zip
 
-  release:
-    name: Create GitHub Release (Windows & Linux)
-    needs: [build-windows, build-linux-debian, build-linux-arch]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: Publish Release
+      - name: Publish macOS Asset
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: artifacts/*
-
-  release-macos:
-    name: Attach macOS Binary to Release
-    needs: [release, build-macos]
-    if: startsWith(github.ref, 'refs/tags/v') && needs.build-macos.result == 'success'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: NCEA-Timer-macos-arm64
-          path: artifacts
-
-      - name: Upload macOS Asset
-        uses: softprops/action-gh-release@v2
-        with:
-          files: artifacts/*
+          files: dist/NCEA-Timer-macos-arm64.zip
