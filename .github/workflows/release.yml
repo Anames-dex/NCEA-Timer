@@ -1,0 +1,119 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows (x86_64 - Win 10/11)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build Windows executable
+        run: python -m PyInstaller --onefile --windowed --noconfirm --name NCEA-Timer-windows-x86_64 Timer.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NCEA-Timer-windows-x86_64
+          path: dist/NCEA-Timer-windows-x86_64.exe
+
+  build-linux-debian:
+    name: Linux General / Debian / Ubuntu (x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python & Tkinter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 python3-pip python3-tk binutils
+
+      - name: Install PyInstaller
+        run: python3 -m pip install --break-system-packages pyinstaller
+
+      - name: Build Linux executable
+        run: python3 -m PyInstaller --onefile --windowed --noconfirm --name NCEA-Timer-linux-x86_64 Timer.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NCEA-Timer-linux-x86_64
+          path: dist/NCEA-Timer-linux-x86_64
+
+  build-linux-arch:
+    name: Arch Linux (x86_64)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python, Tk, and PyInstaller
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm python python-pip tk binutils
+
+      - name: Install PyInstaller
+        run: python -m pip install --break-system-packages pyinstaller
+
+      - name: Build Arch Linux executable
+        run: python -m PyInstaller --onefile --windowed --noconfirm --name NCEA-Timer-archlinux-x86_64 Timer.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NCEA-Timer-archlinux-x86_64
+          path: dist/NCEA-Timer-archlinux-x86_64
+
+  build-macos:
+    name: macOS (Apple Silicon)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build macOS app bundle
+        run: |
+          python -m PyInstaller --onefile --windowed --noconfirm --name NCEA-Timer Timer.py
+          cd dist
+          zip -r NCEA-Timer-macos-arm64.zip NCEA-Timer.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NCEA-Timer-macos-arm64
+          path: dist/NCEA-Timer-macos-arm64.zip
+
+  release:
+    name: Create GitHub Release
+    needs: [build-windows, build-linux-debian, build-linux-arch, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*
